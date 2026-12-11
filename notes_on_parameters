@@ -1,0 +1,51 @@
+Convolutional Neural network
+
+eq_freqs = np.array([
+    40,
+    70,
+    110,
+    180,
+    280,
+    420,
+    650,
+    900,
+    1300,
+    1800,
+    2400,
+    3100,
+    4000,
+    5000,
+    6500,
+    8500,
+    11500,
+    16000
+])
+
+24 songs
+
+        n_mels=64,
+        n_versions_per_chunk=5,
+        chunk_duration_sec=5,
+
+learning_rate=0.001
+
+cnn_early_stopping = EarlyStopping(
+    monitor="val_loss",
+    patience=25,
+    restore_best_weights=True
+)
+
+cnn_reduce_lr = ReduceLROnPlateau(
+    factor=0.5,
+    patience=10,
+    min_lr=1e-6
+)
+
+    batch_size=32,
+
+REQUIRED
+15 min, 137 epochs
+
+YIELDED
+CNN Test MAE: 2.4435031414031982
+CNN Test MSE: 10.64852237701416
