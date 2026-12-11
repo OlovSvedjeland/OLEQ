@@ -2,13 +2,16 @@ import os
 import numpy as np
 import librosa
 from pathlib import Path
+import load_metadata as lm
 
 import audio_features as af
 import tensorflow as tf
+
 DEFAULT_EQ_FREQS = np.array([
     40, 80, 220, 500,
     1600, 4000, 8000, 16000
 ])
+
 AUDIO_EXTENSIONS = (
     ".mp3",
     ".wav",
@@ -16,15 +19,13 @@ AUDIO_EXTENSIONS = (
     ".m4a"
 )
 
-TARGET_SR = 22050
+TARGET_SR = 44_100
 
 KNOWN_BAD_FMA_IDS = {
     "099134",
     "108925",
     "133297"
 }
-
-
 
 def match_rms(audio, reference_audio):
     audio_rms = np.sqrt(np.mean(audio ** 2))
@@ -187,8 +188,8 @@ def apply_random_eq(audio, sr, eq_freqs):
         max_db=15.0
     )
 
-    n_fft = 2048
-    hop_length = 512
+    n_fft = 4096
+    hop_length = 1024
 
     D = librosa.stft(
         audio,
@@ -252,6 +253,8 @@ def build_dataset_from_folder(
         dtype=np.float32
     )
 
+    genre_onehot = lm.one_hot()
+
     audio_files = find_audio_files(clean_folder)
 
     audio_files = [
@@ -279,8 +282,16 @@ def build_dataset_from_folder(
     X_cnn = []
     y = []
     song_ids = []
+    genre_inputs = []
 
     for song_index, audio_file in enumerate(audio_files):
+
+        track_id = int(audio_file.stem)
+
+        genre_vector = genre_onehot.loc[track_id].to_numpy(
+            dtype=np.float32
+        )
+
         audio_path = audio_file
 
         print(
@@ -347,6 +358,9 @@ def build_dataset_from_folder(
             song_ids.extend(
                 [song_index] * len(y_chunk)
             )
+            genre_inputs.extend(
+                [genre_vector] * len(y_chunk)
+            )
 
             print(
                 f"Finished chunk "
@@ -364,6 +378,7 @@ def build_dataset_from_folder(
             == len(X_cnn)
             == len(y)
             == len(song_ids)
+            == len(genre_inputs)
     )
 
     shape_counts = {}
@@ -381,14 +396,8 @@ def build_dataset_from_folder(
         np.asarray(X_nn, dtype=np.float32),
         np.asarray(X_cnn, dtype=np.float32),
         np.asarray(y, dtype=np.float32),
-        np.asarray(song_ids, dtype=np.int32)
-    )
-
-    return (
-        np.asarray(X_nn, dtype=np.float32),
-        np.asarray(X_cnn, dtype=np.float32),
-        np.asarray(y, dtype=np.float32),
-        np.asarray(song_ids, dtype=np.int32)
+        np.asarray(song_ids, dtype=np.int32),
+        np.asarray(genre_inputs, dtype=np.float32)
     )
 
 def eq_loss(y_true, y_pred):
